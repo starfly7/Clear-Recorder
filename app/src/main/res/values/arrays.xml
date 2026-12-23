@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="format_entries">
+        <item>MP3 (Max 320 kbps)</item>
+        <item>OGG Vorbis (Up to 320 kbps)</item>
+        <item>WAV (Uncompressed)</item>
+    </string-array>
+    <string-array name="format_values">
+        <item>mp3</item>
+        <item>ogg</item>
+        <item>wav</item>
+    </string-array>
+
+    <string-array name="bitrate_entries">
+        <item>128 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps (Max)</item>
+    </string-array>
+    <string-array name="bitrate_values">
+        <item>128</item>
+        <item>192</item>
+        <item>256</item>
+        <item>320</item>
+    </string-array>
+
+    <string-array name="cloud_entries">
+        <item>None (Local Only)</item>
+        <item>Google Drive</item>
+        <item>OneDrive</item>
+        <item>Dropbox</item>
+        <item>WebDAV / Custom Server</item>
+    </string-array>
+    <string-array name="cloud_values">
+        <item>none</item>
+        <item>gdrive</item>
+        <item>onedrive</item>
+        <item>dropbox</item>
+        <item>webdav</item>
+    </string-array>
+</resources>
