@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -38,6 +40,12 @@ fun HelpScreen(onBack: () -> Unit) {
                 "A finished take is not kept yet: tap Save, next to the Cloud Drive " +
                 "button, to save it onto this device. If you record again without " +
                 "saving, the unsaved take is replaced."
+        )
+        HelpSection(
+            "Shake to record",
+            "In Settings you can turn on Shake to record. With it on, shake " +
+                "the phone to start recording, and shake again to stop. It is " +
+                "off until you turn it on."
         )
         HelpSection(
             "The Cloud Drive button",
@@ -68,6 +76,14 @@ fun HelpScreen(onBack: () -> Unit) {
                 "when announcements are turned on in Settings."
         )
         HelpSection(
+            "If the app crashes",
+            "If Clear Recorder ever crashes, it saves a crash log that you " +
+                "can send to the developer. In the phone's file manager, look " +
+                "under Android, then data, then io.github.starfly7.clearrecorder, " +
+                "then files — the same place the Recordings folder lives. The " +
+                "newest log is named crash-log.txt."
+        )
+        HelpSection(
             "Formats",
             "WAV is uncompressed and always exactly what it says. OGG recordings " +
                 "use the Opus codec in an OGG file. Android phones have no MP3 " +
@@ -87,51 +103,89 @@ private fun HelpSection(title: String, body: String) {
     Text(text = body, style = MaterialTheme.typography.bodyLarge)
 }
 
-/** The About screen: name, version, the StereoMatch credit, the donate button. */
+/**
+ * The About content: name, version, the StereoMatch credit, the
+ * donate button. Since fixed7 this is not a screen of its own — it
+ * is the body of the "About" sub-page at the bottom of the Settings
+ * list, and the Settings sub-page scaffold supplies the Back header
+ * and the scrolling.
+ *
+ * Two heading sections sit under the description, in an order Dan
+ * set in fixed7 that stays in every future version: "What's new"
+ * first, then the "Special thanks" heading for StereoMatch.
+ * StereoMatch is credited as the inspiration for Clear Recorder
+ * and thanked for it — inspiration and thanks, never endorsement
+ * and never copied work.
+ */
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutContent() {
     val context = LocalContext.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    Text(
+        text = "Clear Recorder",
+        style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.Bold
+    )
+    Text(text = "Version 1.0.1", style = MaterialTheme.typography.bodyLarge)
+    Text(
+        text = "A clean, simple voice recorder, made for everyone, with " +
+            "accessibility for Android screen readers from the ground up.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        text = "What's new",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.semantics { heading() }
+    )
+    Text(
+        text = "Shake to record, with the toggle in Other settings.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        text = "Start recording when the app starts.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        text = "Check for updates, at the bottom of Settings.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        text = "Fixed: Back in Settings returns to the main screen " +
+            "instead of closing the app.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        text = "Press the power button three times to start or stop " +
+            "recording, even when the phone is locked.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Text(
+        text = "Special thanks",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.semantics { heading() }
+    )
+    Text(
+        text = "Clear Recorder was inspired by Amazing MP3 Recorder " +
+            "by StereoMatch. Thank you, StereoMatch.",
+        style = MaterialTheme.typography.bodyLarge
+    )
+    Button(
+        onClick = {
+            val intent = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/sponsors/starfly7")
+            )
+            context.startActivity(intent)
+        },
+        modifier = Modifier.fillMaxWidth()
     ) {
-        ScreenHeader("About", onBack)
-
-        Text(
-            text = "Clear Recorder",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(text = "Version 1.0.0", style = MaterialTheme.typography.bodyLarge)
-        Text(
-            text = "A clean, simple voice recorder, made for everyone, with " +
-                "accessibility for Android screen readers from the ground up.",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Text(
-            text = "Inspired by Amazing MP3 Recorder by StereoMatch.",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Button(
-            onClick = {
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("https://github.com/sponsors/starfly7")
-                )
-                context.startActivity(intent)
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("If you would like, a cup of coffee would go a long way")
-        }
-        Text(
-            text = "The donate button opens the developer's GitHub Sponsors page.",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Text("If you would like, a cup of coffee would go a long way")
     }
+    Text(
+        text = "The donate button opens the developer's GitHub Sponsors page.",
+        style = MaterialTheme.typography.bodyMedium
+    )
 }
 
 @Composable

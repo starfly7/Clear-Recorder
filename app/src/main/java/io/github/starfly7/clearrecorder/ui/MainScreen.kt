@@ -52,7 +52,6 @@ fun MainScreen(
     onOpenRecordings: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
-    onOpenAbout: () -> Unit,
     requestPermissionOnStart: Boolean
 ) {
     val context = LocalContext.current
@@ -272,7 +271,8 @@ fun MainScreen(
             }
         }
 
-        // Row 3: Settings, Help, About.
+        // Row 3: Settings, Help. (About lives at the bottom of the
+        // Settings list, not on the main screen.)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -287,11 +287,6 @@ fun MainScreen(
                 enabled = true,
                 modifier = Modifier.weight(1f)
             ) { onOpenHelp() }
-            RowButton(
-                label = "About",
-                enabled = true,
-                modifier = Modifier.weight(1f)
-            ) { onOpenAbout() }
         }
 
         val playingPath = player.currentPath

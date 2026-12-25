@@ -36,10 +36,65 @@ class Prefs(context: Context) {
     val effectiveSampleRate: Int
         get() = if (sampleRate == 0) 44100 else sampleRate
 
-    /** Short vibration when recording starts and stops. */
+    /**
+     * Shake to record: one shake starts recording, another stops it.
+     * Off by default; the user turns it on in Settings.
+     */
+    var shakeToRecord: Boolean
+        get() = sp.getBoolean(KEY_SHAKE_TO_RECORD, false)
+        set(value) = sp.edit().putBoolean(KEY_SHAKE_TO_RECORD, value).apply()
+
+    /** True once the 1.0.1 "shake to record" first-launch pop-up was dismissed. */
+    var shakeIntroShown: Boolean
+        get() = sp.getBoolean(KEY_SHAKE_INTRO_SHOWN, false)
+        set(value) = sp.edit().putBoolean(KEY_SHAKE_INTRO_SHOWN, value).apply()
+
+    /**
+     * Vibrate when recording starts and stops. On by default (as in
+     * 1.0.0); users who don't want the buzz can turn it off in
+     * Settings, under Other settings. Same key as 1.0.0, so a value
+     * stored by an older build carries over.
+     */
     var feedback: Boolean
         get() = sp.getBoolean(KEY_FEEDBACK, true)
         set(value) = sp.edit().putBoolean(KEY_FEEDBACK, value).apply()
+
+    /**
+     * Play a soft two-note chime when recording starts and stops, for
+     * users who prefer sound over vibration. Off by default; entirely
+     * independent of [feedback] — both can be on at once. On start the
+     * chime plays (and finishes) before the microphone opens, so it is
+     * never captured in the recording.
+     */
+    var tones: Boolean
+        get() = sp.getBoolean(KEY_TONES, false)
+        set(value) = sp.edit().putBoolean(KEY_TONES, value).apply()
+
+    /**
+     * Start recording automatically when the app is freshly launched.
+     * Off by default; the user turns it on in Settings, under Other
+     * settings. It fires at most once per app launch, only when the
+     * microphone permission is already granted, and it goes through
+     * the normal engine start path, so vibrate and tones behave
+     * exactly as if the user had tapped Record.
+     */
+    var recordOnLaunch: Boolean
+        get() = sp.getBoolean(KEY_RECORD_ON_LAUNCH, false)
+        set(value) = sp.edit().putBoolean(KEY_RECORD_ON_LAUNCH, value).apply()
+
+    /**
+     * Power button record: pressing the power button three times in
+     * quick succession starts recording, three times again stops
+     * it, and it works with the phone locked. Off by default; the
+     * user turns it on in Settings, under Other settings. While it
+     * is on, the lightweight PowerButtonService watches screen
+     * on/off events (Android gives apps no direct power-button
+     * event) and runs the same start/stop path as the Record
+     * button, so vibrate and tones behave identically.
+     */
+    var powerButtonRecord: Boolean
+        get() = sp.getBoolean(KEY_POWER_BUTTON_RECORD, false)
+        set(value) = sp.edit().putBoolean(KEY_POWER_BUTTON_RECORD, value).apply()
 
     // ---- Group 2: Files ----
 
@@ -161,7 +216,12 @@ class Prefs(context: Context) {
         private const val KEY_BITRATE = "bitrate"
         private const val KEY_STEREO = "stereo"
         private const val KEY_SAMPLE_RATE = "sample_rate"
+        private const val KEY_SHAKE_TO_RECORD = "shake_to_record"
+        private const val KEY_SHAKE_INTRO_SHOWN = "shake_intro_shown"
         private const val KEY_FEEDBACK = "feedback"
+        private const val KEY_TONES = "tones"
+        private const val KEY_RECORD_ON_LAUNCH = "record_on_launch"
+        private const val KEY_POWER_BUTTON_RECORD = "power_button_record"
         private const val KEY_NAMING_MODE = "naming_mode"
         private const val KEY_CUSTOM_PREFIX = "custom_prefix"
         private const val KEY_DAILY_SUBFOLDERS = "daily_subfolders"

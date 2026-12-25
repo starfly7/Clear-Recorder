@@ -3,8 +3,11 @@ package io.github.starfly7.clearrecorder.audio
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
@@ -22,6 +25,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 enum class RecorderStatus { READY, RECORDING, PAUSED }
 
@@ -114,6 +120,14 @@ object RecorderEngine {
         val channels = if (prefs.stereo) 2 else 1
         val micLabel = preferredMicLabel(appContext, prefs)
 
+        // Tones feedback (if enabled): play the rising start chime and
+        // let it finish, plus a short silence, BEFORE any recorder is
+        // built or started — so the chime can never be picked up by
+        // the microphone. Every start path (button, shake, widget,
+        // service) funnels through this method, so no path can skip
+        // the delay and record the chime.
+        if (prefs.tones) playFeedbackChime(rising = true)
+
         try {
             if (prefs.format == "wav") {
                 val recorder = WavRecorder(
@@ -145,6 +159,10 @@ object RecorderEngine {
             hasPendingTake = false
         )
         startTicker(appContext)
+        // Vibrate on start if the user wants it (Settings, Other
+        // settings; on by default). Every start path — button, shake,
+        // widget, service — funnels through here, so this one gate
+        // covers them all.
         if (prefs.feedback) vibrate(appContext)
         return true
     }
@@ -208,7 +226,11 @@ object RecorderEngine {
             formatLabel = formatLabel(appContext),
             hasPendingTake = RecordingsStore(appContext).existingPendingFile(prefs) != null
         )
+        // Vibrate on stop under the same setting as start().
         if (prefs.feedback) vibrate(appContext)
+        // Tones on stop: the recording is already stopped and released
+        // above, so the falling chime cannot bleed into it.
+        if (prefs.tones) playFeedbackChime(rising = false)
     }
 
     private fun buildMediaRecorder(
@@ -311,6 +333,102 @@ object RecorderEngine {
         AudioDeviceInfo.TYPE_BLE_HEADSET
     )
 
+    // ---- Tones feedback (optional, off by default) ----
+    //
+    // A soft, short two-note chime — deliberately not a beep and not a
+    // ding: pure sine notes (plus a whisper of second harmonic for
+    // warmth) with smooth raised-cosine fades in and out, at low
+    // volume. Rising (C5 then G5) means recording started; the same
+    // two notes falling mean it stopped. Total length is about a
+    // quarter of a second.
+
+    private const val CHIME_SAMPLE_RATE = 44100
+    private const val CHIME_NOTE_MS = 130
+    private const val CHIME_LOW_HZ = 523.25 // C5
+    private const val CHIME_HIGH_HZ = 783.99 // G5
+
+    /** Silence to leave after the start chime before the mic opens. */
+    private const val CHIME_POST_START_DELAY_MS = 150L
+
+    /**
+     * Plays the start or stop chime and waits until it has finished
+     * sounding. On start, also waits [CHIME_POST_START_DELAY_MS] of
+     * extra silence, so the caller can open the microphone knowing the
+     * chime is fully over. Runs synchronously on the caller's thread —
+     * that is what guarantees the ordering for every entry path.
+     * Failure-proof: any playback problem is swallowed and recording
+     * proceeds as if tones were off.
+     */
+    private fun playFeedbackChime(rising: Boolean) {
+        var track: AudioTrack? = null
+        try {
+            val noteSamples = CHIME_SAMPLE_RATE * CHIME_NOTE_MS / 1000
+            val totalSamples = noteSamples * 2
+            val firstHz = if (rising) CHIME_LOW_HZ else CHIME_HIGH_HZ
+            val secondHz = if (rising) CHIME_HIGH_HZ else CHIME_LOW_HZ
+            val pcm = ShortArray(totalSamples)
+            for (i in 0 until totalSamples) {
+                val noteIndex = i / noteSamples
+                val posInNote = i % noteSamples
+                val freq = if (noteIndex == 0) firstHz else secondHz
+                val phase = 2.0 * PI * freq * posInNote / CHIME_SAMPLE_RATE
+                // Mellow, rounded tone: fundamental plus a touch of
+                // second harmonic, normalized so the peak stays soft.
+                val wave = (sin(phase) + 0.15 * sin(2.0 * phase)) / 1.15
+                // Smooth envelope per note: gentle raised-cosine fade
+                // in over the first fifth, fade out over the last two
+                // fifths — no clicks, no sharp attack, no long ring.
+                val x = posInNote.toDouble() / noteSamples
+                val env = when {
+                    x < 0.2 -> 0.5 * (1.0 - cos(PI * x / 0.2))
+                    x > 0.6 -> 0.5 * (1.0 + cos(PI * (x - 0.6) / 0.4))
+                    else -> 1.0
+                }
+                pcm[i] = (wave * env * 0.22 * Short.MAX_VALUE).toInt().toShort()
+            }
+            val bufferBytes = totalSamples * 2
+            track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(CHIME_SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(bufferBytes)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(pcm, 0, pcm.size)
+            track.play()
+            // Wait for the chime to finish (plus a small slack), and on
+            // start also leave the post-chime silence before the mic
+            // opens. Total worst case is well under half a second.
+            val chimeMs = totalSamples * 1000L / CHIME_SAMPLE_RATE
+            val extraMs = if (rising) CHIME_POST_START_DELAY_MS else 0L
+            Thread.sleep(chimeMs + extraMs + 40L)
+        } catch (e: Exception) {
+            // Tones are a nicety, never a blocker: recording must
+            // start/stop normally even if playback fails.
+        } finally {
+            try {
+                track?.release()
+            } catch (e: Exception) {
+                // Nothing useful to do; releasing is best-effort.
+            }
+        }
+    }
+
+    /**
+     * The one start/stop vibration: a single 60 ms buzz, fired from
+     * [start] and [stop] themselves so no caller path can miss it.
+     * Kept failure-proof — a vibration error must never block recording.
+     */
     private fun vibrate(context: Context) {
         try {
             val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
