@@ -17,6 +17,10 @@ Clear Recorder is inspired by **Amazing MP3 Recorder by StereoMatch**.
 It is original code, written fresh — not a copy, port, or repackaging of
 StereoMatch's app.
 
+## The Clear family
+
+**The Clear family, brought to you by Dan and Serenity.**
+
 ## Formats, honestly
 
 - WAV: genuine uncompressed PCM.
